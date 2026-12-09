@@ -1,29 +1,29 @@
-# Using the Octofence Platform with AI assistants (MCP)
+# Using the Sicuranext Platform with AI assistants (MCP)
 
-The Octofence Platform exposes its API as **MCP servers** ([Model Context Protocol](https://modelcontextprotocol.io)).
+The Sicuranext Platform exposes its API as **MCP servers** ([Model Context Protocol](https://modelcontextprotocol.io)).
 Connect them to Claude (Claude Code, Claude Desktop, claude.ai) or to OpenAI Codex, and
 your assistant can read and manage your workspaces, users, licenses, endpoints, alerts, incidents, logs and
 WAAP-protected web applications for you, in plain language.
 
-You don't need a new account. You sign in with the **same credentials you use for the Octofence web console**, and
-the assistant can see and do **exactly what your account can see and do there**, nothing more.
+You don't need a new account. You sign in with the **same credentials you use for the Sicuranext Platform web
+console**, and the assistant can see and do **exactly what your account can see and do there**, nothing more.
 
 ## The MCP servers
 
 | Server | URL | What it covers |
 |---|---|---|
-| **Octofence Core** | `https://api.platform.sicuranext.com/mcp/core/server` | users, ACL groups and permissions, workspaces, licenses, workspace contacts, API keys, agent installation keys, asset metadata |
-| **Octofence Monitoring** | `https://api.platform.sicuranext.com/mcp/monitoring/server` | monitored endpoints and agents, security alerts, incidents, automation integrations, log search and export, monitoring licenses and profiles |
-| **Octofence WAAP** | `https://api.platform.sicuranext.com/v3/waap/mcp` | web applications protected by the WAAP and their plan and tags, WAF mode and rules, protection plugins, IP and ASN bans, IP challenges, DoS protection, cache purge, traffic analytics and real-time logs |
+| **Sicuranext Platform Core** | `https://api.platform.sicuranext.com/mcp/core/server` | users, ACL groups and permissions, workspaces, licenses, workspace contacts, API keys, agent installation keys, asset metadata |
+| **Sicuranext Platform Monitoring** | `https://api.platform.sicuranext.com/mcp/monitoring/server` | monitored endpoints and agents, security alerts, incidents, automation integrations, log search and export, monitoring licenses and profiles |
+| **Sicuranext Platform WAAP** | `https://api.platform.sicuranext.com/v3/waap/mcp` | web applications protected by the WAAP and their plan and tags, WAF mode and rules, protection plugins, IP and ASN bans, IP challenges, DoS protection, cache purge, traffic analytics and real-time logs |
 
 Add only the ones you need. All servers use the streamable HTTP transport and the same sign-in.
 
 ## Signing in
 
-You sign in with your Octofence account:
+You sign in with your Sicuranext Platform account:
 
 1. Add the server URL to your client, as shown in the next sections.
-2. The client opens your browser on the usual Octofence login page. Single sign-on and multi-factor
+2. The client opens your browser on the usual Sicuranext Platform login page. Single sign-on and multi-factor
    authentication work as they do in the web console.
 3. After you log in, the browser hands the session back to your client. The client renews it on its own until
    you disconnect it or your account is blocked.
@@ -33,13 +33,13 @@ You don't need to copy or paste any token.
 ## Claude Code
 
 ```sh
-claude mcp add --transport http --scope user octofence-core       https://api.platform.sicuranext.com/mcp/core/server
-claude mcp add --transport http --scope user octofence-monitoring https://api.platform.sicuranext.com/mcp/monitoring/server
-claude mcp add --transport http --scope user octofence-waap       https://api.platform.sicuranext.com/v3/waap/mcp
+claude mcp add --transport http --scope user sicuranext-core       https://api.platform.sicuranext.com/mcp/core/server
+claude mcp add --transport http --scope user sicuranext-monitoring https://api.platform.sicuranext.com/mcp/monitoring/server
+claude mcp add --transport http --scope user sicuranext-waap       https://api.platform.sicuranext.com/v3/waap/mcp
 ```
 
 Then, inside Claude Code, run `/mcp`, select each server and choose **Authenticate**: your browser opens on the
-Octofence login.
+Sicuranext Platform login.
 
 - `--scope user` makes the servers available in all your projects.
 - Use `--scope project` instead to write them to the project's `.mcp.json` and share them with your team. Each
@@ -52,14 +52,14 @@ Check the connection with `claude mcp list`.
 ### Custom connector (recommended)
 
 1. Open **Settings → Connectors → Add custom connector**.
-2. Enter a name (e.g. `Octofence Monitoring`) and the server URL, then click **Add**.
-3. Click **Connect** and log in with your Octofence account.
+2. Enter a name (e.g. `Sicuranext Platform Monitoring`) and the server URL, then click **Add**.
+3. Click **Connect** and log in with your Sicuranext Platform account.
 4. Repeat for the other servers.
 
 Connectors you add on claude.ai are also available in Claude Desktop and in the Claude mobile apps.
 
 On **Team and Enterprise** plans, an organization owner first adds the connector in the organization
-settings (**Connectors**). Then each member clicks **Connect** and signs in with their own Octofence account.
+settings (**Connectors**). Then each member clicks **Connect** and signs in with their own Sicuranext Platform account.
 
 In a conversation, enable the connectors from the tools menu (the **+** / sliders button) under the message box.
 
@@ -72,15 +72,15 @@ Desktop:
 ```json
 {
   "mcpServers": {
-    "octofence-core": {
+    "sicuranext-core": {
       "command": "npx",
       "args": ["-y", "mcp-remote", "https://api.platform.sicuranext.com/mcp/core/server"]
     },
-    "octofence-monitoring": {
+    "sicuranext-monitoring": {
       "command": "npx",
       "args": ["-y", "mcp-remote", "https://api.platform.sicuranext.com/mcp/monitoring/server"]
     },
-    "octofence-waap": {
+    "sicuranext-waap": {
       "command": "npx",
       "args": ["-y", "mcp-remote", "https://api.platform.sicuranext.com/v3/waap/mcp"]
     }
@@ -88,17 +88,17 @@ Desktop:
 }
 ```
 
-On the first start a browser window opens for the Octofence login.
+On the first start a browser window opens for the Sicuranext Platform login.
 
 ## OpenAI Codex (CLI and IDE extension)
 
 ```sh
-codex mcp add octofence-core       --url https://api.platform.sicuranext.com/mcp/core/server
-codex mcp add octofence-monitoring --url https://api.platform.sicuranext.com/mcp/monitoring/server
-codex mcp add octofence-waap       --url https://api.platform.sicuranext.com/v3/waap/mcp
-codex mcp login octofence-core
-codex mcp login octofence-monitoring
-codex mcp login octofence-waap
+codex mcp add sicuranext-core       --url https://api.platform.sicuranext.com/mcp/core/server
+codex mcp add sicuranext-monitoring --url https://api.platform.sicuranext.com/mcp/monitoring/server
+codex mcp add sicuranext-waap       --url https://api.platform.sicuranext.com/v3/waap/mcp
+codex mcp login sicuranext-core
+codex mcp login sicuranext-monitoring
+codex mcp login sicuranext-waap
 ```
 
 Use a recent Codex version: older versions do not support remote (HTTP) MCP servers with sign-in.
@@ -147,7 +147,7 @@ automatically. With the other clients, the tools work the same and you simply de
 | Symptom | Cause and fix |
 |---|---|
 | `401 Unauthorized` | You are not signed in or the token expired. Sign in again (`/mcp` in Claude Code, **Connect** in Claude, `codex mcp login`). |
-| `403` with code `A00004` | Your account lacks the permission the tool needs. Ask the assistant *"which permissions does this need?"* (it can check), then ask your Octofence administrator for that permission. |
+| `403` with code `A00004` | Your account lacks the permission the tool needs. Ask the assistant *"which permissions does this need?"* (it can check), then ask your Sicuranext Platform administrator for that permission. |
 | `404` on an entity | It does not exist, or it is in a workspace you can't access. |
 | The login page does not open | Use a client version that supports MCP sign-in. |
 
@@ -157,8 +157,8 @@ automatically. With the other clients, the tools work the same and you simply de
 
 *This section is written for the AI model using these servers.*
 
-- **Servers.** `octofence-core` is at `https://api.platform.sicuranext.com/mcp/core/server`; `octofence-monitoring` is at
-  `https://api.platform.sicuranext.com/mcp/monitoring/server`; `octofence-waap` is at
+- **Servers.** `sicuranext-core` is at `https://api.platform.sicuranext.com/mcp/core/server`;
+  `sicuranext-monitoring` is at `https://api.platform.sicuranext.com/mcp/monitoring/server`; `sicuranext-waap` is at
   `https://api.platform.sicuranext.com/v3/waap/mcp`. One sign-in session works on all three.
   - Transport: streamable HTTP.
   - Auth: OAuth 2.1 with PKCE (S256), with discovery through `/.well-known/oauth-protected-resource/...` and
