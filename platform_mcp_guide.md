@@ -116,6 +116,8 @@ Use a recent Codex version: older versions do not support remote (HTTP) MCP serv
 - *"Which IPs are attacking shop.example.com right now? Ban the top one for a day."*
 - *"The WAF blocks our checkout form: find the rule that fires and fix the false positive."*
 - *"Rate limit the login page of shop.example.com to 10 requests per minute per IP."*
+- *"Is shop.example.com ready to switch the WAF from detection to blocking? Show me what would have been blocked."*
+- *"Put api.example.com behind the WAAP: origin 203.0.113.10 on port 443, plan pro, it's an API with no web pages."*
 
 ### Guided workflows (skills)
 
@@ -128,6 +130,11 @@ automatically. With the other clients, the tools work the same and you simply de
 | Core | user onboarding, user offboarding, user account maintenance, user access review, group membership changes, ACL group setup, ACL group deletion, permission troubleshooting, tenant access audit, workspace provisioning, workspace decommissioning, workspace access review, workspace contacts management, workspace license management, workspace agent key rotation, API key management, asset metadata management |
 | Monitoring | security alert investigation, incident review, monitoring posture report, log search, log export, log management admins, endpoint health triage, endpoint remediation, endpoint tagging, endpoint service profile, endpoint decommissioning, monitoring license assignment, integrations health check |
 | WAAP | WAF rules (write, change, reorder or delete rules, switch the WAF between detection and blocking, fix OWASP CRS false positives) |
+
+The WAF of every web application is [Karna](https://karna.sicuranext.com/), the open-source, OWASP CoreRuleSet
+compatible WAF engine made by Sicuranext. The WAF rules skill teaches the assistant the Karna rule format and the
+part of it the WAAP accepts; the full rule language is documented at
+[karna.sicuranext.com/docs/rules.html](https://karna.sicuranext.com/docs/rules.html).
 
 ## Security
 
@@ -150,6 +157,21 @@ automatically. With the other clients, the tools work the same and you simply de
 | `403` with code `A00004` | Your account lacks the permission the tool needs. Ask the assistant *"which permissions does this need?"* (it can check), then ask your Sicuranext Platform administrator for that permission. |
 | `404` on an entity | It does not exist, or it is in a workspace you can't access. |
 | The login page does not open | Use a client version that supports MCP sign-in. |
+
+WAAP error codes (in the `code` field of the error):
+
+| Code | Meaning |
+|---|---|
+| `W00003` | The hostname or an alias is already used by another web application. |
+| `W00004` | The plan is not among the WAAP licenses of the workspace. |
+| `W00005` | The web application would be inconsistent (e.g. a port that doesn't match the protocol, an alias equal to the hostname). |
+| `W00008` | IP challenges and DoS protection need the JS challenge protection of the web application to be on. |
+| `W00009` | The plan of the web application doesn't include this protection or this change. |
+| `W00011` | The web application has no WAF. |
+| `W00013` | The web application already has the number of WAF rules its plan allows. |
+| `W00014` | The WAF changed since it was read (someone else edited it): read it again and retry. |
+| `W00015` | The WAF rule is managed by Sicuranext: it can be read, not changed. Ask Sicuranext support. |
+| `B00003` | The workspace has no license for the plan. |
 
 ---
 
@@ -180,8 +202,68 @@ automatically. With the other clients, the tools work the same and you simply de
   act on live traffic. Before creating or replacing a WAF rule, check it with `validate_waf_rule`. Prefer the
   detection mode, or a narrow rule, to blocking, and remind the user that a ban or a blocking rule can cut off
   legitimate visitors.
+- **WAAP: see the [WAAP section](#waap-web-applications-and-their-waf) below** for onboarding, WAF rules, false
+  positives and attacks.
 - **Pagination.** Search tools return pages. Either page through all of them, or tell the user the list is partial.
 - **Skills.** When the client exposes skills (`skills/list`), prefer the skill matching the request. Use only the
   tools listed in the skill's `metadata.pai_available_tools`.
 - **Data.** Results may contain personal data and security-sensitive information. Use them only to answer the user,
   and do not repeat tokens or keys.
+
+### WAAP: web applications and their WAF
+
+- **Onboarding a web application.** `create_webapp` takes `hostname`, `aliases`, `ip` (the origin, an **IPv4**
+  address), `port`, `protocol` (`http` or `https`, matching the port) and `plan` (`basic`, `pro`, `business`,
+  `enterprise`, among the workspace licenses). The WAF is attached at once **in detection** (it logs, it does not
+  block).
+  - For an API with no web pages, turn off the protections meant for browsers (`switch_cache_plugin`,
+    `switch_wordpress_plugin`, `switch_js_challenge_plugin` with `enable: false`): a JS challenge breaks API clients.
+  - The web application is protected only once its DNS points to the WAAP. Tell the user to change the DNS record as
+    shown in the web console, and to keep the old record until the new one answers.
+  - Recommend that the origin accept traffic **only from the WAAP addresses** (firewall or web server allowlist): an
+    origin that answers anyone can be attacked directly and the WAF never sees it. The current list of addresses is
+    available from Sicuranext support.
+- **WAF rules.** Use the WAF rules skill when the client exposes it. Otherwise:
+  1. `get_waf` (mode, rules count and limit, `version`), then `list_waf_rules`: rules run in order, the ones managed
+     by Sicuranext (`managed: true`, ids without the `waap-` prefix) first and read-only.
+  2. Prefer a recipe (`list_waf_recipes`): block an IP, a path or a User-Agent, restrict methods, rate limit, exclude
+     CRS rules or one argument/cookie/header under a path, skip body inspection, sanitize a parameter, alert. Write a
+     free Karna `rule` only when no recipe fits.
+  3. `validate_waf_rule` before every `create_waf_rule` / `replace_waf_rule`; on a `422`, fix the rule from the
+     `loc` and `msg` of each error. Show the user the rule it returns and wait for confirmation. Send the `version`
+     you read; on `W00014` read again and retry.
+  4. Read the result back with `get_waf_rule`.
+- **Writing a free Karna rule.** The WAAP accepts part of the Karna format:
+  - no `id` (the WAAP assigns `waap-` + 8 hex); `phase` is `access` or `header_filter` (`response.*` variables need
+    `header_filter`); exactly one of: `fixed_response` with a 4xx status, `fix_matched_parts`, `rate_limit`,
+    `log_only`, or a `rule_control` exclusion with no action;
+  - regular expressions are **RE2** (no lookarounds, no backreferences); match the client IP on
+    `request.forwarded_addr` with `ipMatch`;
+  - write `"negated": true`, not `!op`; `pmFromFile`, `unconditionalMatch` and state shared between requests are not
+    available (for repeated offenders use a `rate_limit` or the ban tools);
+  - an exclusion must be keyed on the path, the method or the client address, never on a header or an argument
+    alone.
+- **Karna pitfalls.**
+  - `transform` applies to the **variable**, not to `value`: with `lowercase` on `request.path`, write `value` in
+    lowercase.
+  - In a phase the first rule that blocks, sanitizes or rate limits stops the evaluation. A `rate_limit` on a path
+    also stops it for the requests under the limit, so a blocking rule on the same path must come **before** it
+    (`position` on create, or `reorder_waf_rules`).
+  - An exclusion affects only the rules evaluated after it, the CRS included: put it before the user rules it must
+    affect.
+  - In detection no rule blocks, rate limits or sanitizes: a new rule on a web application in detection only logs.
+- **False positives.** Find the blocked request with `analytics_realtime_logs` (filters by web application, URI,
+  client IP, status), open it with `get_realtime_log` to read the rules triggered and the matched argument, cookie or
+  header, and use `analytics_realtime_top` (`dimension: rule_id`) to see how often each rule fires. Fix it as
+  narrowly as possible: `exclude_target` (one argument out of some rules, under a path) before `exclude_rule` (rules
+  off under a path) before `skip_body_inspection`. Never switch off a CRS family on the whole site to silence one
+  request. If the block comes from a request that is too large or has too many arguments, don't look for a rule:
+  tell the user to contact Sicuranext support.
+- **From detection to blocking.** Recommend `set_waf_mode` with `blocking: true` only after the real-time logs of
+  real traffic (at least several days, working days included) show no false positives left. After the switch, check
+  the logs again by path and by method, not only the totals.
+- **An attack in progress.** `analytics_realtime_top` (`dimension`: `client_ip`, `asn`, `country`, `path`, `rule_id`, `method`) to see who and what; then the
+  narrowest answer: `ban_ip` / `ban_asn` or `challenge_ip` with a duration (`ttl` is in **milliseconds**, at most 30 days), a `rate_limit` recipe on the path
+  under attack, `enable_dosp` for a flood. Banning an ASN can cut off legitimate users of the same provider: say so.
+  Check the effect with the real-time logs a few minutes later.
+
