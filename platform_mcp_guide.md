@@ -8,6 +8,9 @@ WAAP-protected web applications for you, in plain language.
 You don't need a new account. You sign in with the **same credentials you use for the Sicuranext Platform web
 console**, and the assistant can see and do **exactly what your account can see and do there**, nothing more.
 
+Agents configuring a connection can start with the
+[setup and verification checklist](#set-up-and-verify-the-active-session).
+
 ## The MCP servers
 
 | Server | URL | What it covers |
@@ -211,16 +214,27 @@ and repeat the read-only request.
 
 ## Reference for AI agents
 
-*This section is written for the AI model using these servers.*
+### Set up and verify the active session
+
+1. Inspect the active client's MCP tool list before adding servers. Reuse existing registrations and keep their
+   names and scope. If a server is missing, use the setup steps for the client and host running this conversation.
+2. If initialization returns `Auth required`, start OAuth in that client. The user completes sign-in and enters any
+   one-time code in the browser. If a desktop conversation fails while the standalone CLI works, follow
+   [the desktop authentication steps](#authentication-in-chatgpt-desktop-on-macos).
+3. After sign-in, check the active tool list again and run one read-only call per server. Use `get_users_me` for
+   Core, `assets_summary` for Monitoring, and `search_webapps` with `rows: 1` for WAAP. When checking a specific
+   workspace with Monitoring or WAAP, pass its UUID in `workspace_ids`.
+4. Report each server as verified, awaiting sign-in, or unavailable in the active conversation. Label any test
+   run from a separate CLI process as CLI verification.
+
+### Server and tool conventions
 
 - **Servers.** `sicuranext-core` is at `https://api.platform.sicuranext.com/mcp/core/server`;
   `sicuranext-monitoring` is at `https://api.platform.sicuranext.com/mcp/monitoring/server`; `sicuranext-waap` is at
   `https://api.platform.sicuranext.com/v3/waap/mcp`. Each server needs OAuth authorization in the current client.
   - Transport: streamable HTTP.
   - Auth: OAuth 2.1 with PKCE (S256), with discovery through `/.well-known/oauth-protected-resource/...` and
-    dynamic client registration. Only interactive user sign-in is supported. If initialization returns
-    `Auth required`, verify the connection in the current client and conversation. Follow the relevant
-    troubleshooting steps and let the user complete any one-time-code prompt in the browser.
+    dynamic client registration. Only interactive user sign-in is supported.
 - **Scope.** Every tool call runs with the end user's own permissions. A `403` (`code: A00004`) means the user
   lacks a permission. Do not retry it, and do not look for another tool that gets around it.
   - To explain a `403`, call `post_acl_required_permissions` (Core) with the route, to find what the route needs.
