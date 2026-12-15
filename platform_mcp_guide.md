@@ -8,6 +8,9 @@ WAAP-protected web applications for you, in plain language.
 You don't need a new account. You sign in with the **same credentials you use for the Sicuranext Platform web
 console**, and the assistant can see and do **exactly what your account can see and do there**, nothing more.
 
+Agents configuring a connection can start with the
+[setup and verification checklist](#set-up-and-verify-the-active-session).
+
 ## The MCP servers
 
 | Server | URL | What it covers |
@@ -16,7 +19,8 @@ console**, and the assistant can see and do **exactly what your account can see 
 | **Sicuranext Platform Monitoring** | `https://api.platform.sicuranext.com/mcp/monitoring/server` | monitored endpoints and agents, security alerts, incidents, automation integrations, log search and export, monitoring licenses and profiles |
 | **Sicuranext Platform WAAP** | `https://api.platform.sicuranext.com/v3/waap/mcp` | web applications protected by the WAAP and their plan and tags, WAF mode and rules, protection plugins, IP and ASN bans, IP challenges, DoS protection, cache purge, traffic analytics and real-time logs |
 
-Add only the ones you need. All servers use the streamable HTTP transport and the same sign-in.
+Add only the ones you need. All servers use Streamable HTTP and the same Sicuranext account. Authorize each
+server in the client you plan to use. Your browser may reuse your Sicuranext sign-in session.
 
 ## Signing in
 
@@ -103,6 +107,19 @@ codex mcp login sicuranext-waap
 
 Use a recent Codex version: older versions do not support remote (HTTP) MCP servers with sign-in.
 
+## ChatGPT desktop app
+
+1. Open **Settings → MCP servers**. Add each missing server as **Streamable HTTP** using its URL from
+   [the MCP server list](#the-mcp-servers). Save and follow the app's restart prompt if it appears.
+2. Select **Authenticate** for each server that requires sign-in and complete the Sicuranext login in your browser.
+3. In the conversation where you plan to use the servers, type `/mcp` to check the connections. Then ask a read-only
+   question such as *"How many web applications are in workspace ACME?"* to verify Core and WAAP, or
+   *"Summarize monitored assets for workspace ACME"* to verify Monitoring.
+
+If the servers work in the CLI and the desktop conversation reports `Auth required`, see
+[Authentication in ChatGPT desktop on macOS](#authentication-in-chatgpt-desktop-on-macos).
+[OpenAI's MCP setup guide](https://learn.chatgpt.com/docs/extend/mcp#configure-in-the-chatgpt-desktop-app)
+
 ## What you can ask
 
 - *"Which endpoints of workspace ACME are offline, and do they have open alerts?"*
@@ -153,7 +170,9 @@ part of it the WAAP accepts; the full rule language is documented at
 
 | Symptom | Cause and fix |
 |---|---|
-| `401 Unauthorized` | You are not signed in or the token expired. Sign in again (`/mcp` in Claude Code, **Connect** in Claude, `codex mcp login`). |
+| `401 Unauthorized` or `Auth required` | The client has no usable OAuth credentials for this server. Sign in again from the client you plan to use, then verify access in the same conversation. |
+| The CLI works, but ChatGPT desktop reports `Auth required` | The clients may be using different credential stores. See [Authentication in ChatGPT desktop on macOS](#authentication-in-chatgpt-desktop-on-macos). |
+| `Timed out waiting for OAuth callback` | Start a new sign-in and continue in the new browser tab. If prompted to request a new one-time code, use the latest code. |
 | `403` with code `A00004` | Your account lacks the permission the tool needs. Ask the assistant *"which permissions does this need?"* (it can check), then ask your Sicuranext Platform administrator for that permission. |
 | `404` on an entity | It does not exist, or it is in a workspace you can't access. |
 | The login page does not open | Use a client version that supports MCP sign-in. |
@@ -173,15 +192,46 @@ WAAP error codes (in the `code` field of the error):
 | `W00015` | The WAF rule is managed by Sicuranext: it can be read, not changed. Ask Sicuranext support. |
 | `B00003` | The workspace has no license for the plan. |
 
+### Authentication in ChatGPT desktop on macOS
+
+If the CLI can use a server and the desktop conversation fails during initialization with `Auth required`,
+start by authenticating that server from **Settings → MCP servers** in the desktop app. The desktop app can use a
+different OAuth credential store from the standalone CLI. [Related Codex issue](https://github.com/openai/codex/issues/63552)
+
+If the error persists, the following workaround was verified with ChatGPT desktop **26.1212.21740** on macOS.
+Use the Codex CLI bundled with the desktop app and reauthorize the server using the app's credential store.
+
+```sh
+"/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex" \
+  -c features.secret_auth_storage=true mcp login sicuranext-core
+```
+
+Replace `sicuranext-core` with the configured name of each affected server and run the command once per server.
+For a project-scoped server, run it from that project's directory. Then check `/mcp` in the desktop conversation
+and repeat the read-only request.
+
 ---
 
 ## Reference for AI agents
 
-*This section is written for the AI model using these servers.*
+### Set up and verify the active session
+
+1. Inspect the active client's MCP tool list before adding servers. Reuse existing registrations and keep their
+   names and scope. If a server is missing, use the setup steps for the client and host running this conversation.
+2. If initialization returns `Auth required`, start OAuth in that client. The user completes sign-in and enters any
+   one-time code in the browser. If a desktop conversation fails while the standalone CLI works, follow
+   [the desktop authentication steps](#authentication-in-chatgpt-desktop-on-macos).
+3. After sign-in, check the active tool list again and run one read-only call per server. Use `get_users_me` for
+   Core, `assets_summary` for Monitoring, and `search_webapps` with `rows: 1` for WAAP. When checking a specific
+   workspace with Monitoring or WAAP, pass its UUID in `workspace_ids`.
+4. Report each server as verified, awaiting sign-in, or unavailable in the active conversation. Label any test
+   run from a separate CLI process as CLI verification.
+
+### Server and tool conventions
 
 - **Servers.** `sicuranext-core` is at `https://api.platform.sicuranext.com/mcp/core/server`;
   `sicuranext-monitoring` is at `https://api.platform.sicuranext.com/mcp/monitoring/server`; `sicuranext-waap` is at
-  `https://api.platform.sicuranext.com/v3/waap/mcp`. One sign-in session works on all three.
+  `https://api.platform.sicuranext.com/v3/waap/mcp`. Each server needs OAuth authorization in the current client.
   - Transport: streamable HTTP.
   - Auth: OAuth 2.1 with PKCE (S256), with discovery through `/.well-known/oauth-protected-resource/...` and
     dynamic client registration. Only interactive user sign-in is supported.
